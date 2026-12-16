@@ -1,0 +1,144 @@
+name: blender-piloto
+
+on:
+  push:
+    branches: ["blender/**"]
+
+permissions:
+  contents: write
+
+env:
+  BLENDER_URL: "https://download.blender.org/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz"
+  BLENDER_DIR: "/home/runner/blender-5.2.2"
+  PASTA: "musashi-piloto"
+
+jobs:
+  cena:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender 5.2.2
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/blender-5.2.2
+          key: blender-5.2.2-linux-x64
+      - name: Instalar Blender e libs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1 libegl1 xz-utils
+          if [ ! -x "$BLENDER_DIR/blender" ]; then
+            mkdir -p "$BLENDER_DIR"
+            curl -fsSL "$BLENDER_URL" -o /tmp/blender.tar.xz
+            tar -xf /tmp/blender.tar.xz --strip-components=1 -C "$BLENDER_DIR"
+            rm -f /tmp/blender.tar.xz
+          fi
+      - name: Gerar elenco e cena Musashi Piloto
+        run: |
+          t0=$(date +%s)
+          cd "$PASTA"
+          "$BLENDER_DIR/blender" -b --factory-startup --python-exit-code 3 -P fonte/gerar.py
+          "$BLENDER_DIR/blender" -b --factory-startup --python-exit-code 3 -P fonte/filme.py
+          test -f cenas/Musashi-Piloto.blend
+          test -f cenas/cortes.json
+          test -f cenas/folgas.json
+          echo "cena_sec=$(( $(date +%s) - t0 ))" > cenas/tempo_cena.txt
+          cat cenas/tempo_cena.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cena-blend
+          path: |
+            musashi-piloto/cenas/Musashi-Piloto.blend
+            musashi-piloto/cenas/cortes.json
+            musashi-piloto/cenas/folgas.json
+            musashi-piloto/cenas/tempo_cena.txt
+            musashi-piloto/elenco/*.blend
+            musashi-piloto/elenco/poses.json
+          retention-days: 2
+
+  parte:
+    needs: cena
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cena-blend
+          path: musashi-piloto
+      - name: Cache Blender 5.2.2
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/blender-5.2.2
+          key: blender-5.2.2-linux-x64
+      - name: Instalar Blender e libs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1 libegl1 xz-utils
+          if [ ! -x "$BLENDER_DIR/blender" ]; then
+            mkdir -p "$BLENDER_DIR"
+            curl -fsSL "$BLENDER_URL" -o /tmp/blender.tar.xz
+            tar -xf /tmp/blender.tar.xz --strip-components=1 -C "$BLENDER_DIR"
+            rm -f /tmp/blender.tar.xz
+          fi
+      - name: Renderizar fatia ${{ matrix.k }}
+        run: |
+          t0=$(date +%s)
+          de=$(( ${{ matrix.k }} * 32 ))
+          ate=$(( de + 32 ))
+          cd "$PASTA"
+          "$BLENDER_DIR/blender" -b --factory-startup --python-exit-code 3 cenas/Musashi-Piloto.blend -P fonte/render_faixa.py -- "$de" "$ate" frames
+          echo "parte ${{ matrix.k }} ($de..$((ate-1))): $(( $(date +%s) - t0 )) s" | tee "tempo-${{ matrix.k }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fatia-${{ matrix.k }}
+          path: |
+            musashi-piloto/frames/f*.png
+            musashi-piloto/tempo-${{ matrix.k }}.txt
+          retention-days: 1
+
+  juntar:
+    needs: [cena, parte]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cena-blend
+          path: musashi-piloto
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fatia-*
+          path: musashi-piloto
+          merge-multiple: true
+      - name: Instalar ffmpeg e Pillow
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy fonts-dejavu-core
+      - name: Montar entrega e folhas de revisao
+        run: |
+          t0=$(date +%s)
+          cd "$PASTA"
+          ls frames | wc -l
+          python3 montar_piloto.py
+          cp cenas/Musashi-Piloto.blend entrega/Musashi-Piloto.blend
+          cp cenas/folgas.json entrega/folgas.json
+          cp cenas/cortes.json entrega/cortes.json
+          { cat cenas/tempo_cena.txt; ls tempo-*.txt | sort -V | xargs cat; echo "montar_sec=$(( $(date +%s) - t0 ))"; } > entrega/tempos.txt
+          cat entrega/tempos.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: entrega-musashi-piloto
+          path: musashi-piloto/entrega/*
+          retention-days: 5
+      - name: Publicar release render-musashi-piloto
+        run: |
+          tag="render-musashi-piloto"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" musashi-piloto/entrega/* --title "Musashi Piloto 15s" --notes "Render paralelo Blender 5.2.2 (12 shards)." --target "$GITHUB_SHA"
+      - name: Apagar branch temporaria
+        run: git push origin --delete "$GITHUB_REF_NAME" || true

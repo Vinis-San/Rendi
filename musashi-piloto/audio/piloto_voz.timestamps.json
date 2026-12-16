@@ -1,0 +1,35 @@
+[
+  {
+    "index": 0,
+    "kind": "paragraph_end",
+    "start_sec": 0.0,
+    "end_sec": 4.315,
+    "duration_sec": 4.315,
+    "text": "Como vencer a maior espada do Japão com um pedaço de remo?",
+    "fidelity_pct": 100.0,
+    "cached": false,
+    "attempts": 1
+  },
+  {
+    "index": 1,
+    "kind": "paragraph_end",
+    "start_sec": 4.775,
+    "end_sec": 10.67,
+    "duration_sec": 5.895,
+    "text": "Em 1612, Kojirô esperava na praia com noventa centímetros de aço.",
+    "fidelity_pct": 100.0,
+    "cached": false,
+    "attempts": 1
+  },
+  {
+    "index": 2,
+    "kind": "paragraph_end",
+    "start_sec": 11.13,
+    "end_sec": 15.905,
+    "duration_sec": 4.775,
+    "text": "Musashi veio de barco, lascando o remo antes de saltar na maré.",
+    "fidelity_pct": 100.0,
+    "cached": false,
+    "attempts": 1
+  }
+]

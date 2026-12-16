@@ -1,0 +1,36 @@
+[
+  {
+    "id": "MUSASHI",
+    "nome": "Musashi",
+    "idade": 28,
+    "altura": 1.80,
+    "cranio": 0.141,
+    "queixo": 0.114,
+    "pele": "c98a63",
+    "sombra": "854938",
+    "largura": 1.12,
+    "cor": "1f2633",
+    "casaco": "2b3545",
+    "calca": "1c2230",
+    "bota": "c8a56a",
+    "marca": "Faixa hachimaki clara na testa, kosode índigo rústico e remo entalhado.",
+    "papel": "Desce do barco com o remo entalhado maior que a espada rival."
+  },
+  {
+    "id": "KOJIRO",
+    "nome": "Kojirō",
+    "idade": 26,
+    "altura": 1.78,
+    "cranio": 0.136,
+    "queixo": 0.109,
+    "pele": "dfb08c",
+    "sombra": "9e5c4b",
+    "largura": 0.98,
+    "cor": "193747",
+    "casaco": "9e2a2b",
+    "calca": "22293a",
+    "bota": "232230",
+    "marca": "Haori azul-petróleo sobre kosode carmim e nodachi de noventa centímetros.",
+    "papel": "Espera na praia de Funashima com a espada longa em punho."
+  }
+]
