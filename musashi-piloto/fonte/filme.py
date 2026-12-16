@@ -69,9 +69,12 @@ def importar_sculta(nome_glb, colecao, cores_map):
         for c in list(o.users_collection):
             c.objects.unlink(o)
         colecao.objects.link(o)
-        if o.parent is None:
-            o.parent = pai
-        if o.type == 'MESH' and o.data and o.data.materials:
+        if o.type != 'MESH':
+            continue
+        mw = o.matrix_world.copy()
+        o.parent = pai
+        o.matrix_world = mw
+        if o.data and o.data.materials:
             for idx, mat in enumerate(o.data.materials):
                 if not mat:
                     continue
@@ -83,6 +86,13 @@ def importar_sculta(nome_glb, colecao, cores_map):
                         break
                 if cor_spec:
                     o.data.materials[idx] = pigment(cor_spec)
+    for o in novos:
+        if o.type == 'EMPTY':
+            for f in list(o.children):
+                mw = f.matrix_world.copy()
+                f.parent = pai
+                f.matrix_world = mw
+            b.data.objects.remove(o, do_unlink=True)
     return pai
 
 def load_ator(name):
@@ -137,7 +147,7 @@ def pose(r, f, nome, pos, ang_z, head=(0, 0, 0), lean=(0, 0, 0)):
             pb.rotation_quaternion = Euler(tuple(map(radians, head))).to_quaternion()
         pb.keyframe_insert('rotation_quaternion', frame=f)
         if pb.name == 'hips':
-            pb.location = [x * r['altura'] / 1.8 for x in poses['deslocamentos'].get(nome, {}).get(pb.name, [0, 0, 0])]
+            pb.location = [x * r.get('altura', 1.8) / 1.8 for x in poses['deslocamentos'].get(nome, {}).get(pb.name, [0, 0, 0])]
             pb.keyframe_insert('location', frame=f)
 
 # --- Objetos Sculta importados no estilo Cel-3D ---

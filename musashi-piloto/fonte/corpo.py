@@ -232,10 +232,12 @@ class Modelo:
     rings('Cano de borracha',[(a-.037*s,.056,.066),(a+.04*s,.06,.074),(zt-.039*s,.082,.091),(zt,.079,.09),(zt+.012*s,.08,.089)],sole,shin)
     rings('Reforço de borracha',[(zt+j*s,.082,.094) for j in [-.017,.008]],'70402b' if be else '435468',shin,32,0)
    else:
+    lace_col='3b2d26' if self.n=='MUSASHI' else '191824' if self.n=='KOJIRO' else 'fff1cf' if kid else 'c64536'
+    trim_col='2a221d' if self.n=='MUSASHI' else '191824' if self.n=='KOJIRO' else 'ffe4b7' if kid else 'bd4736'
     for j in range(4):
      z=.077+.012*j
-     self.line('Cadarço',[fpt(x,-.152+j*.019+abs(x)*.13,z-.012*(abs(x)/.038)) for x in [-.038,0,.038]],.0038*s,'fff1cf' if kid else 'c64536',foot)
-    self.line('Forro',[fpt(.061*sg,y,z) for y,z in [(-.098,.055),(-.041,.081),(.012,.055)]],.006*s,'ffe4b7' if kid else 'bd4736',foot)
+     self.line('Cadarço',[fpt(x,-.152+j*.019+abs(x)*.13,z-.012*(abs(x)/.038)) for x in [-.038,0,.038]],.0038*s,lace_col,foot)
+    self.line('Forro',[fpt(.061*sg,y,z) for y,z in [(-.098,.055),(-.041,.081),(.012,.055)]],.006*s,trim_col,foot)
    for j in range(4):
     y=-.139+j*.042
     self.line('Ranhura da sola',[fpt(.065*sg,y,.004),fpt(.065*sg,y-.004,.017)],.002*s,'#675350',foot)
@@ -356,8 +358,8 @@ class Modelo:
    arm('Antebraço',[(R-.015*s,.022,.025),(R,.023,.031),(R+.028*s,.026,.034),(R+.082*s,.034,.039),(E-.083*s,.049,.053),(E-.037*s,.045,.049),(E,.042,.048),(E+.026*s,.047,.05),(E+.048*s,.049,.052),(E+.113*s,.045,.056)],self.skin)
    q=[(E+.046*s,.064,.068),(E+.069*s,.069,.071),(E+.09*s,.062,.071,.016),(E+.116*s,.076,.078,-.009),(S-.117*s,.066,.076),(S-.055*s,.071,.079),(S-.023*s,.068,.077),(S+.003*s,.057,.066),(S+.019*s,.037,.045),(S+.022*s,.011,.016)]
    if self.n in ('MUSASHI','KOJIRO'):
-   pass
-  elif be:
+    q=[(R+.022*s,.052,.058),(R+.055*s,.064,.070),(E-.114*s,.074,.080),(E-.055*s,.072,.080),(E+.012*s,.072,.079),(E+.029*s,.073,.076)]+q
+   elif be:
     arm('Punho dobrado',[(E+z*s,x,x+.004,.009) for z,x in [(.031,.057),(.035,.067),(.047,.067),(.053,.062),(.059,.068),(.076,.067),(.087,.063)]],'a19c65',up)
     if sg==1:
      arm('Relógio',[(R+.028*s,.032,.038),(R+.055*s,.039,.043)],'392132',fore,0)
@@ -430,20 +432,7 @@ class Modelo:
     z=self.el+(.103+.013*j)*s
     pos=self.armpos(z,sg)
     self.line('Pregas de compressão',[(pos[0]+sg*x*w,pos[1]-y*w,z+h*s) for x,y,h in [(.059,.048,-.005),(.036,.07,.006),(.012,.083,.022)]],.00097*w,'#281928',u,[.03,.96,.04])
-   if self.n in ('MUSASHI','KOJIRO'):
-   # Quimono kosode transpassado com faixa obi de tecido na cintura.
-   obi_col='39424f/202630' if self.n=='MUSASHI' else '162e3d/0d1a26'
-   self.loft('Obi',[(H+(j*.018)*s,.184*w,.140*w,0,.003*s) for j in range(-2,4)],obi_col,T,40,0,.86)
-   for sg in [-1,1]:
-    self.line('Gola de quimono',[(sg*.065*w,-.095*w,S+.045*s),(sg*.015*w,-.128*w,self.chest+.02*s),(0,-.132*w,H+.06*s)],.016*w,'161c26' if self.n=='MUSASHI' else 'd8ceb8',T)
-   if self.n=='KOJIRO':
-    # Sobrecolete haori aberto sem mangas.
-    hem=y0+.035*s
-    Z=[hem,hem+.03*s,self.chest-.04*s,S-.01*s,S+.035*s]
-    X=[.178,.182,.198,.188,.145]
-    Y=[.132,.144,.154,.130,.095]
-    self.loft('Haori • costas',[(z,x*w,y*w*.86,0,.032*w) for z,x,y in zip(Z,X,Y)],vest,T,40,1,.84)
-  elif not be:
+   if not be and self.n not in ('MUSASHI','KOJIRO'):
     self.line('Costura longitudinal',[(sg*w*x,w*y,H+s*z) for x,y,z in [(.125,-.111,.097),(.106,-.122,.115),(.094,-.131,.145)]],.001*s,self.dark,T,[.01,1,.05])
    # Dobra central da calça, joelho e costura externa.
    l='thigh.'+L

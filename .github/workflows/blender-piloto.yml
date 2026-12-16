@@ -36,13 +36,23 @@ jobs:
         run: |
           t0=$(date +%s)
           cd "$PASTA"
-          "$BLENDER_DIR/blender" -b --factory-startup --python-exit-code 3 -P fonte/gerar.py
-          "$BLENDER_DIR/blender" -b --factory-startup --python-exit-code 3 -P fonte/filme.py
+          set -o pipefail
+          "$BLENDER_DIR/blender" -b --factory-startup --python-exit-code 3 -P fonte/gerar.py 2>&1 | tee /tmp/cena.log
+          "$BLENDER_DIR/blender" -b --factory-startup --python-exit-code 3 -P fonte/filme.py 2>&1 | tee -a /tmp/cena.log
           test -f cenas/Musashi-Piloto.blend
           test -f cenas/cortes.json
           test -f cenas/folgas.json
           echo "cena_sec=$(( $(date +%s) - t0 ))" > cenas/tempo_cena.txt
           cat cenas/tempo_cena.txt
+      - name: Publicar log se falhar
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f /tmp/cena.log ]; then
+            gh release delete "log-erro-piloto" --yes --cleanup-tag 2>/dev/null || true
+            gh release create "log-erro-piloto" /tmp/cena.log --title "Log Erro Piloto" --notes "Traceback da falha em cena" --target "$GITHUB_SHA" || true
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: cena-blend
