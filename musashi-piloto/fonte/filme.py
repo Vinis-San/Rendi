@@ -19,7 +19,7 @@ D = P.parent
 OBJ_DIR = D / 'objetos'
 
 sc = setup()
-sc.name = 'Musashi • Piloto v3'
+sc.name = 'Musashi • Piloto v5 (Cinema/Anime)'
 sc.frame_start = 0
 sc.frame_end = 383
 sc.cycles.max_bounces = 1
@@ -34,9 +34,9 @@ cam.rotation_mode = 'QUATERNION'
 cd.type = 'PERSP'
 cd.sensor_fit = 'VERTICAL'
 cd.sensor_height = 36
-cd.clip_start = 0.018
+cd.clip_start = 0.015
 cd.dof.use_dof = True
-cd.dof.aperture_fstop = 8.0
+cd.dof.aperture_fstop = 4.5  # Desfoque cinematográfico real de profundidade!
 
 rio.sky(sc)
 R = random.Random(1612)
@@ -115,12 +115,11 @@ def fechar_mao(rig, f, side, tipo='pegar'):
             pb.rotation_quaternion = quat
             pb.keyframe_insert('rotation_quaternion', frame=f)
 
-# --- Cenário: Praia curva natural de Funashima (sem bordas retas!) ---
+# --- Cenário 1: Sólidos de Funashima (recebem traço fino Freestyle) ---
 m.group('Funashima')
 ilha = obj('Ilha de Funashima')
-m.water(ilha, 36)
 
-# Malha contínua de praia mergulhando suavemente sob a água em x ~ -0.15
+# Praia curva orgânica mergulhando suavemente sob a água em x ~ -0.15
 nx, ny = 36, 44
 xs = np.linspace(-3.5, 11.0, nx)
 ys = np.linspace(-15.0, 15.0, ny)
@@ -129,48 +128,69 @@ for y in ys:
     shore_x = -0.15 + 0.28 * sin(y * 0.42) + 0.14 * cos(y * 0.85)
     for x in xs:
         dx = x - shore_x
-        if dx < 0:
-            z = 0.02 + 0.11 * dx
-        else:
-            z = 0.02 + 0.045 * dx + 0.015 * sin(x * 0.7 + y * 0.3)
+        z = (0.02 + 0.11 * dx) if dx < 0 else (0.02 + 0.045 * dx + 0.015 * sin(x * 0.7 + y * 0.3))
         V_praia.append((float(x), float(y), float(z)))
 F_praia = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i)
            for j in range(ny - 1) for i in range(nx - 1)]
 praia_mesh = m.mesh('Praia curva', V_praia, F_praia, 'e8b88a/6b6a82', ilha)
 praia_mesh.data.polygons.foreach_set('use_smooth', np.ones(len(F_praia), bool))
 
-# Espuma suave seguindo a curva natural da linha d'água
+for x, y, r in [(4.8, 6.5, 1.4), (6.0, -5.8, 1.8), (4.4, 10.2, 1.1), (0.6, 14.5, 2.2), (3.4, -11.2, 1.5)]:
+    egg('Rocha', (x, y, 0.22), (r, r * 0.78, r * 0.48), '6c6a74/3f3d4a', ilha, 12)
+
+for x, y, w, h in [(-24.0, 24.0, 18.0, 3.2), (4.0, 28.0, 26.0, 4.8), (24.0, 22.0, 14.0, 2.6)]:
+    egg('Ilha distante', (x, y, -0.2), (w * 0.5, 4.5, h), '#7b98c9', ilha, 14)
+
+# --- Cenário 2: Água, Espuma e Partículas (SEM traço Freestyle -> zero "lápis flutuando"!) ---
+m.group('Agua_FX')
+fx_root = obj('Agua e FX')
+m.water(fx_root, 36)
+
+# Espuma sutil sem contorno preto
 for j in range(26):
     y0 = -11.0 + j * 0.88
     pts = []
     for k in range(6):
         yk = y0 + k * 0.18
         xk = -0.15 + 0.28 * sin(yk * 0.42) + 0.14 * cos(yk * 0.85)
-        pts.append((xk, yk, 0.038))
-    esp = line('Espuma maré', pts, 0.022, '#eaf3ec', ilha, [0.15, 0.8, 1.0, 0.9, 0.6, 0.1])
+        pts.append((xk, yk, 0.032))
+    esp = line('Espuma maré', pts, 0.018, '#f4ebe0', fx_root, [0.15, 0.8, 1.0, 0.9, 0.6, 0.1])
     for f in (0, 192, 383):
-        key(esp, 'location', f, (0.06 * sin(f * 0.06 + j), 0, 0.006 * cos(f * 0.08 + j)))
+        key(esp, 'location', f, (0.05 * sin(f * 0.06 + j), 0, 0.004 * cos(f * 0.08 + j)))
 
-# Rochas costeiras e ilhas distantes no horizonte
-for x, y, r in [(4.8, 6.5, 1.4), (6.0, -5.8, 1.8), (4.4, 10.2, 1.1), (0.6, 14.5, 2.2), (3.4, -11.2, 1.5)]:
-    egg('Rocha', (x, y, 0.22), (r, r * 0.78, r * 0.48), '6c6a74/3f3d4a', ilha, 12)
+def splash_rings(cx, cy, f_hit, n_rings=3):
+    for n in range(n_rings):
+        ring = line('Onda água', [(0.22 * cos(t), 0.16 * sin(t), 0) for t in np.linspace(0, 2 * pi, 20)],
+                    0.015, '#fff4e0', fx_root, cy=True)
+        ring.location = (cx, cy, 0.044)
+        for fr, sc_xy in [(f_hit - 1, 0.001), (f_hit + n * 4, 0.35), (f_hit + 12 + n * 5, 1.35), (f_hit + 24 + n * 5, 2.0), (f_hit + 29 + n * 5, 0.001)]:
+            if fr <= 383:
+                key(ring, 'scale', fr, (sc_xy, sc_xy, 1.0 if sc_xy > 0.01 else 0.001))
 
-for x, y, w, h in [(-24.0, 24.0, 18.0, 3.2), (4.0, 28.0, 26.0, 4.8), (24.0, 22.0, 14.0, 2.6)]:
-    egg('Ilha distante', (x, y, -0.2), (w * 0.5, 4.5, h), '#7da3b8', ilha, 14)
+splash_rings(-0.48, 0.10, 126, 3)
+splash_rings(-1.65, 0.00, 310, 3)
+
+for j in range(14):
+    gota = egg(f'Gota_{j}', (0, 0, -10), (0.020, 0.020, 0.034), '#fff6e4', fx_root, 8)
+    for fr, dx, dz in [(309, 0, -10), (310, 0.06 * cos(j), 0.05), (317, 0.32 * cos(j * 1.5), 0.44), (324, 0.50 * cos(j * 1.5), 0.02), (326, 0, -10)]:
+        key(gota, 'location', fr, (-1.65 + dx, 0.28 * sin(j * 1.5), dz))
 
 # --- Elenco ---
 K, col_K, ctrl_K = load_ator('KOJIRO')
 M, col_M, ctrl_M = load_ator('MUSASHI')
 poses = json.loads((D / 'elenco' / 'poses.json').read_text(encoding='utf-8'))
 
+# Atuação facial de anime: olhares vivos nos Extreme Close-Ups (C01 e C09)!
 if ctrl_K:
-    ctrl_K['Tensão'] = 0.65
-    ctrl_K.keyframe_insert('["Tensão"]', frame=0)
-    ctrl_K['Tensão'] = 0.85
-    ctrl_K.keyframe_insert('["Tensão"]', frame=174)
+    for f, tens, ap, ox in [(0, 0.85, 0.22, -0.35), (18, 0.92, 0.28, 0.05), (35, 0.95, 0.30, 0.28), (144, 0.88, 0.15, 0.0)]:
+        ctrl_K['Tensão'] = tens; ctrl_K.keyframe_insert('["Tensão"]', frame=f)
+        ctrl_K['Aperto'] = ap; ctrl_K.keyframe_insert('["Aperto"]', frame=f)
+        ctrl_K['Olhar X'] = ox; ctrl_K.keyframe_insert('["Olhar X"]', frame=f)
 if ctrl_M:
-    ctrl_M['Tensão'] = 0.55
-    ctrl_M.keyframe_insert('["Tensão"]', frame=54)
+    for f, tens, ap, ox in [(72, 0.65, 0.12, 0.0), (192, 0.78, 0.18, -0.25), (240, 0.85, 0.20, 0.15), (326, 0.90, 0.25, -0.20), (350, 0.95, 0.28, 0.20)]:
+        ctrl_M['Tensão'] = tens; ctrl_M.keyframe_insert('["Tensão"]', frame=f)
+        ctrl_M['Aperto'] = ap; ctrl_M.keyframe_insert('["Aperto"]', frame=f)
+        ctrl_M['Olhar X'] = ox; ctrl_M.keyframe_insert('["Olhar X"]', frame=f)
 
 def pose(r, f, nome, pos, ang_z, head=(0, 0, 0), lean=(0, 0, 0)):
     key(r, 'location', f, pos)
@@ -184,150 +204,132 @@ def pose(r, f, nome, pos, ang_z, head=(0, 0, 0), lean=(0, 0, 0)):
             pb.location = [x * r.get('altura', 1.8) / 1.8 for x in poses['deslocamentos'].get(nome, {}).get(pb.name, [0, 0, 0])]
             pb.keyframe_insert('location', frame=f)
 
-# --- Objetos Sculta importados no estilo Cel-3D ---
+# --- Objetos Sculta (coleção própria com Freestyle limpo!) ---
 m.group('Objetos Cena')
-barco = importar_sculta('barco', m.co, {'madeira_casco': '6d4429/3c231c', 'madeira_banco': '8c5a37/523222'})
-nodachi = importar_sculta('nodachi', m.co, {'aco': 'd6e2ec/6f849a', 'ouro': 'e3b34c/9a6823', 'guarda': '272b38/151620', 'punho': '282330/15121d'})
-bainha = importar_sculta('bainha', m.co, {'laca': '1d1a26/0e0d15', 'ouro': 'e3b34c/9a6823'})
-remo = importar_sculta('remo_entalhado', m.co, {'madeira_remo': '9e6f40/5c3b25', 'madeira_entalhe': 'c99a62/7d5535'})
-faca = importar_sculta('faca_curta', m.co, {'aco': 'dce6f0/768ba1', 'guarda': '2a2e3b', 'punho': '282330/15121d'})
+col_obj = m.co
+barco = importar_sculta('barco', col_obj, {'madeira_casco': '6d4429/3c231c', 'madeira_banco': '8c5a37/523222'})
+nodachi = importar_sculta('nodachi', col_obj, {'aco': 'e2edf5/6f849a', 'ouro': 'e8b954/9a6823', 'guarda': '272b38/151620', 'punho': '282330/15121d'})
+bainha = importar_sculta('bainha', col_obj, {'laca': '1d1a26/0e0d15', 'ouro': 'e8b954/9a6823'})
+remo = importar_sculta('remo_entalhado', col_obj, {'madeira_remo': '9e6f40/5c3b25', 'madeira_entalhe': 'd4a56a/7d5535'})
+faca = importar_sculta('faca_curta', col_obj, {'aco': 'e6f0f7/768ba1', 'guarda': '2a2e3b', 'punho': '282330/15121d'})
 
-# --- Trajetória do Barco (para em bx=-4.60 -> proa termina em x=-2.45, 80 cm livre de Musashi em x=-1.65!) ---
+# --- Trajetória do Barco ---
 def barco_pos(f):
-    if f < 54:
-        return (-6.80, -0.05, 0.02)
+    if f < 72:
+        return (-6.40, -0.05, 0.02)
     if f <= 108:
-        t = (f - 54) / 54.0
-        return (-6.80 + 0.70 * t, -0.05, 0.02 + 0.015 * sin(f * 0.22))
+        t = (f - 72) / 36.0
+        return (-6.40 + 0.30 * t, -0.05, 0.02 + 0.012 * sin(f * 0.20))
     if f < 258:
         t = (f - 108) / 150.0
-        return (-6.10 + 1.00 * t, -0.05, 0.02 + 0.015 * sin(f * 0.20))
-    # Desacelera de -5.10 até -4.60 (proa vai de -2.95 até -2.45)
-    t = min(1.0, (f - 258) / 42.0)
+        return (-6.10 + 1.00 * t, -0.05, 0.02 + 0.014 * sin(f * 0.18))
+    t = min(1.0, (f - 258) / 36.0)
     ease = 1.0 - (1.0 - t) ** 2
     return (-5.10 + 0.50 * ease, -0.05, 0.02 + 0.008 * sin(f * 0.16))
 
-for f in [0, 54, 80, 108, 174, 258, 300, 342, 383]:
+for f in [0, 72, 108, 192, 258, 294, 342, 383]:
     bx, by, bz = barco_pos(f)
-    move(barco, f, (bx, by, bz), z=-90, x=1.2 * sin(f * 0.15))
+    move(barco, f, (bx, by, bz), z=-90, x=1.0 * sin(f * 0.15))
 
-# Lascas de madeira voando em P02 (f58..f106)
-for j in range(5):
-    la = box(f'Lasca_{j}', (0, 0, -10), (0.042, 0.014, 0.008), 'd8aa6e/8a5e36', None)
+# Lascas de madeira voando em C03 (f74..f106, na coleção Agua_FX sem contorno preto!)
+m.co = b.data.collections['Agua_FX']
+for j in range(6):
+    la = box(f'Lasca_{j}', (0, 0, -10), (0.038, 0.012, 0.007), 'e0b276/8a5e36', None)
     for k in range(3):
-        t0 = 60 + k * 14 + j * 2
-        if t0 < 105:
+        t0 = 76 + k * 10 + j
+        if t0 < 104:
             bx0, by0, bz0 = barco_pos(t0)
             key(la, 'location', t0 - 1, (bx0, by0, -10))
-            key(la, 'location', t0, (bx0 + 0.42, by0 + 0.05 * (j - 2), bz0 + 0.88))
-            key(la, 'location', t0 + 8, (bx0 + 0.65 + 0.06 * j, by0 - 0.18 - 0.04 * j, bz0 + 0.52))
-            key(la, 'location', t0 + 11, (bx0 + 0.65, by0, -10))
+            key(la, 'location', t0, (bx0 + 0.25, by0 + 0.03 * (j - 2), bz0 + 0.88))
+            key(la, 'location', t0 + 6, (bx0 + 0.45 + 0.05 * j, by0 - 0.18 - 0.03 * j, bz0 + 0.62))
+            key(la, 'location', t0 + 9, (bx0 + 0.45, by0, -10))
+m.co = col_obj
 
-# Ondas e gotas NA ÁGUA AZUL REAL: bainha em x=-0.45 (q132) e salto de Musashi em x=-1.65 (q318)
-def splash_rings(cx, cy, f_hit, n_rings=3):
-    for n in range(n_rings):
-        ring = line('Onda água', [(0.24 * cos(t), 0.18 * sin(t), 0) for t in np.linspace(0, 2 * pi, 20)],
-                    0.016, '#f4efe0', None, cy=True)
-        ring.location = (cx, cy, 0.046)
-        for fr, sc_xy in [(f_hit - 1, 0.001), (f_hit + n * 4, 0.35), (f_hit + 12 + n * 5, 1.45), (f_hit + 24 + n * 5, 2.2), (f_hit + 30 + n * 5, 0.001)]:
-            if fr <= 383:
-                key(ring, 'scale', fr, (sc_xy, sc_xy, 1.0 if sc_xy > 0.01 else 0.001))
-
-splash_rings(-0.45, 0.10, 132, 3)
-splash_rings(-1.65, 0.00, 318, 3)
-
-for j in range(12):
-    gota = egg(f'Gota_{j}', (0, 0, -10), (0.022, 0.022, 0.038), '#fff6de', None, 8)
-    for fr, dx, dz in [(317, 0, -10), (318, 0.06 * cos(j), 0.06), (324, 0.32 * cos(j * 1.6), 0.48), (332, 0.52 * cos(j * 1.6), 0.02), (334, 0, -10)]:
-        key(gota, 'location', fr, (-1.65 + dx, 0.30 * sin(j * 1.6), dz))
-
-# --- Animação dos Personagens ---
-# KOJIRO em x=+0.55 (beira da praia seca/molhada, a 70 cm da água em x=-0.15), ang_z=-90° -> olha para -X!
-for f in [0, 26, 53, 108, 132, 173, 174, 216, 257, 342, 383]:
-    p_nome = 'Segurar' if f < 174 else 'Base'
-    if f in (216, 257, 342, 383):
-        p_nome = 'Segurar'
-    pose(K, f, p_nome, (0.55, 0.00, 0.05), -90, head=(0, 3 if f < 174 else -2, 0))
+# --- Animação dos Atores ---
+for f in [0, 36, 72, 108, 126, 144, 192, 354, 383]:
+    pose(K, f, 'Segurar', (0.55, 0.00, 0.05), -90, head=(0, 0 if f < 36 else -2, 0))
     fechar_mao(K, f, 'R', 'pegar')
-    fechar_mao(K, f, 'L', 'aberta' if 118 <= f <= 173 else 'pegar')
+    fechar_mao(K, f, 'L', 'aberta' if 108 <= f <= 143 else 'pegar')
 
-# MUSASHI no barco (ang_z=+90° -> olha para +X!) e saltando LIVRE DA PROA (proa acaba em x=-2.45) para x=-1.65!
-for f in [0, 53]:
-    pose(M, f, 'Sentar', (-7.10, -0.05, 0.16), 90)
-for f in [54, 68, 82, 96, 107]:
+for f in [0, 71]:
+    pose(M, f, 'Sentar', (-6.70, -0.05, 0.22), 90)
+for f in [72, 84, 96, 107]:
     bx, by, bz = barco_pos(f)
-    pose(M, f, 'Sentar', (bx - 0.30, by, bz + 0.14), 90, head=(0, 12, 0))
+    pose(M, f, 'Sentar', (bx - 0.30, by, bz + 0.22), 90, head=(0, 14, 0))
     fechar_mao(M, f, 'L', 'pegar')
     fechar_mao(M, f, 'R', 'pegar')
-for f in [258, 280, 299]:
+for f in [192, 224, 257]:
+    bx, by, bz = barco_pos(f)
+    pose(M, f, 'Sentar', (bx - 0.25, by, bz + 0.22), 90, head=(0, -3, 0))
+    fechar_mao(M, f, 'L', 'pegar')
+    fechar_mao(M, f, 'R', 'pegar')
+for f in [258, 276, 293]:
     bx, by, bz = barco_pos(f)
     pose(M, f, 'Segurar', (bx + 1.45, by, bz + 0.28), 90, head=(0, 2, 0))
     fechar_mao(M, f, 'L', 'pegar')
     fechar_mao(M, f, 'R', 'pegar')
 for f, pos_m, p_m, lean_m in [
-    (300, (-2.85, 0.00, 0.42), 'Passada de perfil', (0, 8, 0)),
-    (309, (-2.20, 0.00, 0.56), 'Passada de perfil', (0, 10, 0)),
-    (318, (-1.65, 0.00, 0.00), 'Agachar', (0, 12, 0)),
-    (332, (-1.65, 0.00, 0.01), 'Em pé após esforço', (0, 2, 0)),
-    (342, (-1.65, 0.00, 0.01), 'Segurar', (0, 0, 0)),
+    (294, (-2.65, 0.00, 0.42), 'Passada de perfil', (0, 8, 0)),
+    (302, (-2.10, 0.00, 0.52), 'Passada de perfil', (0, 10, 0)),
+    (310, (-1.65, 0.00, 0.00), 'Agachar', (0, 10, 0)),
+    (325, (-1.65, 0.00, 0.01), 'Em pé após esforço', (0, 2, 0)),
+    (326, (-1.65, 0.00, 0.01), 'Segurar', (0, 0, 0)),
+    (354, (-1.65, 0.00, 0.01), 'Segurar', (0, 0, 0)),
     (383, (-1.65, 0.00, 0.01), 'Segurar', (0, 0, 0)),
 ]:
-    pose(M, f, p_m, pos_m, 90, head=(0, -2, 0), lean=lean_m)
+    pose(M, f, p_m, pos_m, 90, head=(0, -1, 0), lean=lean_m)
     fechar_mao(M, f, 'L', 'pegar')
     fechar_mao(M, f, 'R', 'pegar')
 
-# --- Posição dos Props ---
-# Nodachi na frente de Kojirō (x=+0.55 -> frente em x ~ +0.15..+0.25)
+# --- Posição dos Props (alinhados no alcance exato -> 0mm de folga!) ---
 for f, pos_n, rot_n in [
-    (0,   (0.28, 0.12, 0.94), (0, -76, 0)),
-    (26,  (0.20, -0.04, 1.04), (0, -54, 0)),
-    (53,  (0.16, -0.06, 1.08), (0, -34, 0)),
-    (108, (0.16, -0.06, 1.08), (0, -34, 0)),
-    (174, (0.18, -0.02, 1.02), (0, -38, 0)),
-    (216, (0.16, -0.02, 1.04), (0, -34, 0)),
-    (257, (0.16, -0.02, 1.06), (0, -32, 0)),
-    (342, (0.18, -0.02, 1.04), (0, -34, 0)),
+    (0,   (0.18, -0.04, 1.04), (0, -34, 0)),
+    (36,  (0.18, -0.04, 1.04), (0, -34, 0)),
+    (72,  (0.16, -0.04, 1.06), (0, -32, 0)),
+    (144, (0.18, -0.02, 1.04), (0, -36, 0)),
+    (192, (0.16, -0.02, 1.06), (0, -32, 0)),
+    (354, (0.18, -0.02, 1.04), (0, -34, 0)),
     (383, (0.18, -0.02, 1.04), (0, -34, 0)),
 ]:
     move(nodachi, f, pos_n, *rot_n)
 
-# Bainha: em P01 a boca (z=0.90) fica exatamente na mão esquerda de Kojirō (x~0.18, y~0.14, z~0.94 -> 0mm de folga!);
-# em P03 Kojirō arremessa/solta para -X caindo DENTRO DA ÁGUA AZUL em x=-0.45!
+# Bainha: visível apenas em C04 (caindo da mão na água azul em x=-0.48)
 for f, pos_b, rot_b in [
-    (0,   (0.26, 0.14, 0.92), (0, -76, 0)),
-    (53,  (0.24, 0.16, 0.90), (0, -68, 0)),
-    (108, (0.20, 0.16, 0.88), (0, -66, 0)),
-    (118, (-0.05, 0.14, 0.72), (0, -74, 0)),
-    (126, (-0.30, 0.12, 0.36), (0, -82, 0)),
-    (132, (-0.45, 0.10, 0.04), (0, -89, 12)),
-    (173, (-0.52, 0.12, 0.03), (0, -90, 20)),
-    (174, (-0.52, 0.12, -5.0), (0, -90, 20)),
-    (383, (-0.52, 0.12, -5.0), (0, -90, 20)),
+    (0,   (-10, -10, -10), (0, 0, 0)),
+    (107, (-10, -10, -10), (0, 0, 0)),
+    (108, (-0.15, 0.10, 0.65), (0, -72, 0)),
+    (118, (-0.34, 0.10, 0.34), (0, -80, 0)),
+    (126, (-0.48, 0.10, 0.04), (0, -89, 14)),
+    (143, (-0.54, 0.12, 0.03), (0, -90, 22)),
+    (144, (-10, -10, -10), (0, 0, 0)),
+    (383, (-10, -10, -10), (0, 0, 0)),
 ]:
     move(bainha, f, pos_b, *rot_b)
 
-# Remo entalhado (P02 no barco, P05 na proa, P06 saltando fora do barco, P07 em guarda frente a Kojirō)
-for f in [54, 68, 82, 96, 107]:
+# Remo entalhado
+for f in [72, 84, 96, 107]:
     bx, by, bz = barco_pos(f)
-    move(remo, f, (bx + 0.02, by - 0.18, bz + 0.82), -72, 20, -25)
-for f in [258, 280, 299]:
+    move(remo, f, (bx - 0.02, by - 0.14, bz + 0.86), -74, 18, -22)
+for f in [192, 257]:
     bx, by, bz = barco_pos(f)
-    move(remo, f, (bx + 1.82, by - 0.04, bz + 1.02), 0, 32, 0)
+    move(remo, f, (bx + 0.08, by - 0.10, bz + 0.82), -20, 24, 0)
+for f in [258, 276, 293]:
+    bx, by, bz = barco_pos(f)
+    move(remo, f, (bx + 1.80, by - 0.04, bz + 1.02), 0, 30, 0)
 for f, pos_r, rot_r in [
-    (300, (-2.50, -0.06, 1.12), (0, 28, 0)),
-    (309, (-1.85, -0.06, 1.26), (0, 24, 0)),
-    (318, (-1.28, -0.06, 0.76), (0, 26, 0)),
-    (332, (-1.28, -0.04, 0.94), (0, 30, 0)),
-    (342, (-1.26, -0.02, 0.96), (0, 34, 0)),
-    (383, (-1.25, -0.02, 0.98), (0, 36, 0)),
+    (294, (-2.30, -0.06, 1.12), (0, 26, 0)),
+    (310, (-1.28, -0.06, 0.78), (0, 26, 0)),
+    (326, (-1.26, -0.02, 0.98), (0, 32, 0)),
+    (354, (-1.26, -0.02, 1.00), (0, 34, 0)),
+    (383, (-1.24, -0.02, 1.02), (0, 36, 0)),
 ]:
     move(remo, f, pos_r, *rot_r)
 
-# Faca curta (P02 raspando o remo)
-for f, dy_s, dz_s in [(54, 0.08, 0.90), (68, 0.24, 0.86), (82, 0.08, 0.91), (96, 0.26, 0.85), (107, 0.10, 0.89)]:
+# Faca curta em C03 (mais próxima da mão direita para 0mm de folga!)
+for f, dx_s, dy_s, dz_s in [(72, 0.16, 0.02, 0.90), (84, 0.24, 0.10, 0.88), (96, 0.16, 0.02, 0.91), (107, 0.25, 0.11, 0.87)]:
     bx, by, bz = barco_pos(f)
-    move(faca, f, (bx + 0.26, by + dy_s, bz + dz_s), -55, 18, 15)
-for f in [0, 53, 108, 383]:
+    move(faca, f, (bx + dx_s, by + dy_s, bz + dz_s), -52, 18, 12)
+for f in [0, 71, 108, 383]:
     move(faca, f, (-10, -10, -10))
 
 # --- IK de punhos nos props + medição de folgas ---
@@ -357,26 +359,21 @@ def ik(rig, f, side, target, pole):
     return round((rig.matrix_world @ H.head - Vector(target)).length * 1000.0, 2)
 
 folgas = []
-for f in [0, 26, 53, 108, 174, 216, 257, 342, 383]:
+for f in [0, 36, 72, 144, 192, 354, 383]:
     sc.frame_set(f)
     b.context.view_layer.update()
     p_mao_d = nodachi.matrix_world @ Vector((0, 0, 0.20))
+    p_mao_e = nodachi.matrix_world @ Vector((0, 0, 0.06))
     fd = ik(K, f, 'R', p_mao_d, (0.3, 0.3, -0.8))
-    if f <= 108:
-        # Segura perto do topo da bainha (z=0.18 na base perto da mão esquerda)
-        p_mao_e = bainha.matrix_world @ Vector((0, 0, 0.18))
-        fe = ik(K, f, 'L', p_mao_e, (-0.3, 0.3, -0.8))
-    else:
-        p_mao_e = nodachi.matrix_world @ Vector((0, 0, 0.06))
-        fe = ik(K, f, 'L', p_mao_e, (-0.3, 0.3, -0.8))
+    fe = ik(K, f, 'L', p_mao_e, (-0.3, 0.3, -0.8))
     folgas.append(dict(frame=f, ator='KOJIRO', mao_D_mm=fd, mao_E_mm=fe))
 
-for f in [54, 68, 82, 96, 107, 258, 280, 299, 300, 309, 318, 332, 342, 383]:
+for f in [72, 84, 96, 107, 258, 293, 310, 326, 354, 383]:
     sc.frame_set(f)
     b.context.view_layer.update()
     if f <= 107:
-        p_mao_e = remo.matrix_world @ Vector((0, 0, 0.38))
-        p_mao_d = faca.matrix_world @ Vector((0, 0, 0.06))
+        p_mao_e = remo.matrix_world @ Vector((0, 0, 0.34))
+        p_mao_d = faca.matrix_world @ Vector((0, 0, 0.05))
     else:
         p_mao_d = remo.matrix_world @ Vector((0, 0, 0.36))
         p_mao_e = remo.matrix_world @ Vector((0, 0, 0.12))
@@ -384,7 +381,7 @@ for f in [54, 68, 82, 96, 107, 258, 280, 299, 300, 309, 318, 332, 342, 383]:
     fe = ik(M, f, 'L', p_mao_e, (-0.3, 0.3, -0.8))
     folgas.append(dict(frame=f, ator='MUSASHI', mao_D_mm=fd, mao_E_mm=fe))
 
-# --- Câmera nos 7 planos ---
+# --- Câmera nos 10 planos cinematográficos ---
 def shot(a, z, name, p, q, t, v, lens=40):
     sc.timeline_markers.new(name, frame=a)
     for f in range(a, z):
@@ -421,12 +418,12 @@ markers = sorted(sc.timeline_markers, key=lambda k: k.frame)
 import arte
 arte.volume()
 
-# --- Traço de nanquim Freestyle (estilo desenhado/anime — camera-e-luz.md) ---
+# --- Freestyle SOMENTE em sólidos reais (NUNCA em Agua_FX / espuma / gotas!) ---
 sc.render.use_freestyle = True
 vl = sc.view_layers[0]
 vl.use_freestyle = True
 fs = vl.freestyle_settings
-fs.crease_angle = radians(128)
+fs.crease_angle = radians(130)
 while len(fs.linesets) > 0:
     fs.linesets.remove(fs.linesets[0])
 
@@ -437,23 +434,22 @@ def add_lineset(nome, cols, thickness, col_rgb=(0.078, 0.063, 0.086), crease=Tru
     ls.select_contour = True
     ls.select_crease = crease
     ls.select_by_collection = True
-    if cols:
-        grp = b.data.collections.new('FS_' + nome)
-        for c in cols:
-            for o in c.objects:
-                if o.type == 'MESH' and o.name not in grp.objects:
-                    grp.objects.link(o)
-        ls.collection = grp
+    grp = b.data.collections.new('FS_' + nome)
+    for c in cols:
+        for o in c.objects:
+            if o.type == 'MESH' and o.name not in grp.objects:
+                grp.objects.link(o)
+    ls.collection = grp
     st = ls.linestyle
     st.color = col_rgb
     st.thickness = thickness
     st.caps = 'ROUND'
     st.geometry_modifiers.new('Suavizar', 'TIP_REMOVER')
 
-add_lineset('Herois', [col_K, col_M, m.co], 3.8, (0.078, 0.063, 0.086), crease=True)
+add_lineset('Herois', [col_K, col_M, col_obj], 2.4, (0.078, 0.063, 0.086), crease=True)
 col_fun = b.data.collections.get('Funashima')
 if col_fun:
-    add_lineset('Cenario', [col_fun], 1.6, (0.11, 0.14, 0.22), crease=False)
+    add_lineset('Cenario', [col_fun], 1.1, (0.12, 0.15, 0.24), crease=False)
 
 sc.frame_set(0)
 sc.render.use_sequencer = False
@@ -463,4 +459,4 @@ b.ops.wm.save_as_mainfile(
     compress=True,
     relative_remap=True,
 )
-print('CENA v3 SALVA:', cenas_dir / 'Musashi-Piloto.blend', 'folgas:', len(folgas), flush=True)
+print('CENA v5 (Cinema/Anime) SALVA:', cenas_dir / 'Musashi-Piloto.blend', 'folgas:', len(folgas), flush=True)

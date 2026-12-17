@@ -1,44 +1,57 @@
 def montar(shot):
-    # Piloto v3 — 16.0 s (384 quadros a 24 fps)
-    # Coordenadas verificadas:
-    #   Linha da água rasa em x ~ -0.15 (x < -0.15 é água azul; x > -0.15 é praia subindo suavemente)
-    #   KOJIRO em x=+0.55, ang_z=-90° -> olha para -X (mar/barco)
-    #   BARCO para em bx=-4.60 (proa vai até x=-2.45), z=-90° -> proa aponta para +X
-    #   MUSASHI salta da proa (x=-2.75) para a água rasa livre do barco em x=-1.65 (70 cm à frente da proa!)
+    # Piloto v5 — Direção Cinema / Anime (10 planos em 16.0 s = 384 quadros a 24 fps)
+    # Ritmo real de anime: 1.17s a 2.75s por plano, insertos extremos de olhar e travelling de lâmina!
+    # Referência de alturas dos atores:
+    #   KOJIRO em x=+0.55, y=0.0, z=0.05 -> olhos em z ~ 1.69, mãos na guarda em x~0.16..0.20, z~1.05
+    #   MUSASHI sentado no barco (bx~-6.5) -> olhos em z ~ 1.38, mãos lascando remo em x~bx+0.20, z~0.88
+    #   MUSASHI de pé na maré (x=-1.65, z=0.01) -> olhos em z ~ 1.67
 
-    # Frase 1 (0.00-4.32s = f0-104): "Como vencer a maior espada do Japão com um pedaço de remo?"
-    shot(0, 54, 'P01 Kojirō desembainha a nodachi',
-         (-1.55, -2.25, 1.24), (-1.25, -1.95, 1.36),
-         (0.28, 0.00, 1.12), (0.25, 0.00, 1.20), 38)
+    # C01 (0.00-1.50s): EXTREME CLOSE-UP DO OLHAR DE KOJIRO (85 mm — só olhos, sobrancelhas e nariz!)
+    shot(0, 36, 'C01 Olhar de Kojirō (ECU 85mm)',
+         (-0.22, -0.42, 1.67), (-0.18, -0.34, 1.68),
+         (0.52, -0.02, 1.68), (0.52, -0.02, 1.68), 85)
 
-    # P02: Musashi sentado no barco lascando o remo (bx vai de -6.80 a -6.10)
-    shot(54, 108, 'P02 Musashi lasca o remo no barco',
-         (-5.45, -1.58, 1.18), (-4.85, -1.42, 1.14),
-         (-6.70, -0.05, 0.96), (-6.02, -0.05, 0.96), 42)
+    # C02 (1.50-3.00s): TRAVELLING DA MÃO FECHADA ATÉ A PONTA DA LÂMINA DE 90 CM (65 mm)
+    shot(36, 72, 'C02 Mão até a ponta da nodachi',
+         (-0.18, -0.95, 1.04), (-0.78, -1.05, 1.82),
+         (0.18, -0.04, 1.08), (-0.36, -0.04, 1.86), 65)
 
-    # Frase 2 (4.78-10.67s = f115-256): "Em 1612, Kojirô esperava na praia com noventa centímetros de aço."
-    # P03: enquadra Kojirō inteiro soltando a bainha e acompanha a bainha caindo NA ÁGUA AZUL (x=-0.45)
-    shot(108, 174, 'P03 Bainha cai na água rasa',
-         (-1.65, -2.55, 1.18), (-1.45, -2.25, 0.82),
-         (0.05, 0.05, 0.86), (-0.25, 0.05, 0.25), 36)
+    # C03 (3.00-4.50s): MACRO TÁTIL — FACA LASCANDO A MADEIRA DO REMO (60 mm, só mãos e madeira!)
+    shot(72, 108, 'C03 Macro: faca lascando o remo',
+         (-5.82, -0.82, 0.96), (-5.52, -0.74, 0.94),
+         (-6.22, -0.06, 0.88), (-5.92, -0.06, 0.87), 60)
 
-    shot(174, 258, 'P04 Lâmina de noventa centímetros',
-         (-1.25, -2.35, 0.96), (-1.65, -2.75, 1.28),
-         (0.22, 0.00, 1.16), (0.18, 0.00, 1.24), 36)
+    # C04 (4.50-6.00s): CLOSE BAIXO NA BAINHA MERGULHANDO NA ÁGUA AZUL (50 mm)
+    shot(108, 144, 'C04 Bainha cai na água azul',
+         (-1.25, -1.35, 0.62), (-1.15, -1.15, 0.34),
+         (-0.25, 0.08, 0.38), (-0.48, 0.10, 0.06), 50)
 
-    # Frase 3 (11.13-15.91s = f267-382): "Musashi veio de barco, lascando o remo antes de saltar na maré."
-    # P05: barco desacelera até bx=-4.60 com Musashi de pé na proa (x ~ -3.15 -> -2.75)
-    shot(258, 300, 'P05 Barco encosta com Musashi na proa',
-         (-1.50, -3.70, 1.48), (-1.80, -3.15, 1.30),
-         (-3.35, -0.05, 1.00), (-2.95, -0.05, 0.98), 35)
+    # C05 (6.00-8.00s): CONTRA-PLONGÉE HEROICO DE KOJIRO EM GUARDA (46 mm, plano americano limpo)
+    shot(144, 192, 'C05 Kojirō em guarda (contra-plongée)',
+         (-0.85, -1.75, 0.96), (-1.15, -1.95, 1.18),
+         (0.32, 0.00, 1.32), (0.28, 0.00, 1.38), 46)
 
-    # P06: Musashi salta DA PROA (x=-2.75) para FORA DO BARCO na água rasa (x=-1.65), splash real!
-    shot(300, 342, 'P06 Musashi salta na maré rasa',
-         (-0.60, -2.95, 1.02), (-0.75, -2.55, 0.88),
-         (-2.35, 0.00, 0.82), (-1.75, 0.00, 0.68), 36)
+    # C06 (8.00-10.75s): CLOSE-UP 3/4 DE MUSASHI NO BARCO OLHANDO A ILHA (58 mm, peito para cima)
+    shot(192, 258, 'C06 Close de Musashi no barco',
+         (-4.35, -1.10, 1.38), (-3.85, -1.02, 1.40),
+         (-5.45, -0.04, 1.34), (-4.95, -0.04, 1.36), 58)
 
-    # P07: Confronto em profundidade por cima do ombro (OTS anime — regra C10):
-    # Musashi em primeiro plano à esquerda (remo apontando para direita), Kojirō em profundidade à direita!
-    shot(342, 384, 'P07 Frente a frente (OTS anime)',
-         (-2.75, -1.65, 1.48), (-2.45, -1.35, 1.54),
-         (0.25, 0.05, 1.24), (0.35, 0.05, 1.28), 38)
+    # C07 (10.75-12.25s): PROA DO BARCO CORTANDO A ÁGUA COM MUSASHI DE PÉ (42 mm)
+    shot(258, 294, 'C07 Proa corta a maré',
+         (-1.65, -2.55, 1.05), (-1.95, -2.25, 1.15),
+         (-3.15, -0.05, 0.92), (-2.85, -0.05, 0.96), 42)
+
+    # C08 (12.25-13.58s): INSERTO BAIXO NOS PÉS BATENDO NA ÁGUA COM SPLASH (52 mm)
+    shot(294, 326, 'C08 Pés pousam na água (splash)',
+         (-0.85, -1.55, 0.42), (-0.75, -1.35, 0.36),
+         (-1.72, 0.00, 0.22), (-1.65, 0.00, 0.16), 52)
+
+    # C09 (13.58-14.75s): EXTREME CLOSE-UP DO OLHAR DE MUSASHI + HACHIMAKI (85 mm — espelho de C01!)
+    shot(326, 354, 'C09 Olhar de Musashi + hachimaki (ECU 85mm)',
+         (-0.88, -0.42, 1.66), (-0.92, -0.34, 1.67),
+         (-1.62, -0.02, 1.67), (-1.62, -0.02, 1.67), 85)
+
+    # C10 (14.75-16.00s): OTS ÉPICO FINAL — OMBRO/REMO DE MUSASHI -> KOJIRO EM GUARDA (44 mm)
+    shot(354, 384, 'C10 Confronto final (OTS anime)',
+         (-2.55, -1.35, 1.52), (-2.30, -1.18, 1.56),
+         (0.35, 0.02, 1.28), (0.42, 0.02, 1.32), 44)

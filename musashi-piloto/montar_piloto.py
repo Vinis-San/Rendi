@@ -31,11 +31,11 @@ LEGENDAS = [
 
 # Borrão de chicote vertical nas trocas de lugar (regra M14)
 CHICOTE = {}
-for corte in (54, 108, 258, 342):
-    CHICOTE[corte - 2] = 18
-    CHICOTE[corte - 1] = 44
-    CHICOTE[corte] = 44
-    CHICOTE[corte + 1] = 18
+for corte in (72, 108, 192, 258, 326, 354):
+    CHICOTE[corte - 2] = 16
+    CHICOTE[corte - 1] = 40
+    CHICOTE[corte] = 40
+    CHICOTE[corte + 1] = 16
 
 
 def load_font(size):
