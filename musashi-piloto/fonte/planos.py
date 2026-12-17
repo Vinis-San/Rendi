@@ -36,10 +36,10 @@ def montar(shot):
          (-4.35, -1.10, 1.38), (-3.85, -1.02, 1.40),
          (-5.45, -0.04, 1.34), (-4.95, -0.04, 1.36), 58)
 
-    # C07 (10.75-12.25s): PROA DO BARCO CORTANDO A ÁGUA COM MUSASHI DE PÉ (42 mm)
+    # C07 (10.75-12.25s): PROA DO BARCO CORTANDO A ÁGUA COM MUSASHI DE PÉ (42 mm — com folga acima da cabeça)
     shot(258, 294, 'C07 Proa corta a maré',
-         (-1.65, -2.55, 1.05), (-1.95, -2.25, 1.15),
-         (-3.15, -0.05, 0.92), (-2.85, -0.05, 0.96), 42)
+         (-1.55, -2.85, 1.14), (-1.85, -2.55, 1.22),
+         (-3.15, -0.05, 1.08), (-2.85, -0.05, 1.12), 42)
 
     # C08 (12.25-13.58s): INSERTO BAIXO NOS PÉS BATENDO NA ÁGUA COM SPLASH (52 mm)
     shot(294, 326, 'C08 Pés pousam na água (splash)',

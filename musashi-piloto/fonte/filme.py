@@ -415,19 +415,87 @@ markers = sorted(sc.timeline_markers, key=lambda k: k.frame)
     encoding='utf-8',
 )
 
-import arte
-arte.volume()
+# --- CAMINHO A (v6): Cel-Shading 2D Seco + Rim Light Dourado + On Twos (12 fps) + Nanquim Caligráfico ---
+def look_anime_2d():
+    """Mantém corte seco 2D (sem degradê 3D de arte.volume) e adiciona Rim Light dourado de amanhecer."""
+    rim_cor = rgb('ffd496')
+    for mat in list(b.data.materials):
+        if not mat.use_nodes or mat.name.startswith(('Rio •', 'Torrente', 'Lancha', 'Espuma', 'Onda')):
+            continue
+        nt = mat.node_tree
+        N = nt.nodes.new
+        lk = nt.links.new
+        first = next((n for n in nt.nodes if n.type == 'MATH' and n.operation == 'GREATER_THAN' and abs(n.inputs[1].default_value - 0.01) < 0.02), None)
+        if first is not None:
+            # Mantém corte SECO 2D (cel-shading puro em 2 tons chapados, zero degradê 3D)
+            first.inputs[1].default_value = 0.08
+        em = next((n for n in nt.nodes if n.type == 'EMISSION'), None)
+        if em is None or not em.inputs[0].is_linked:
+            continue
+        src = em.inputs[0].links[0].from_socket
+        # Rim light dourado recortado seco na silhueta (estilo anime/Spider-Verse)
+        lw = N('ShaderNodeLayerWeight')
+        lw.inputs['Blend'].default_value = 0.35
+        rim_step = N('ShaderNodeMath')
+        rim_step.operation = 'GREATER_THAN'
+        rim_step.inputs[1].default_value = 0.72
+        lk(lw.outputs['Facing'], rim_step.inputs[0])
+        if first is not None:
+            rim_mask = N('ShaderNodeMath')
+            rim_mask.operation = 'MULTIPLY'
+            lk(rim_step.outputs[0], rim_mask.inputs[0])
+            lk(first.outputs[0], rim_mask.inputs[1])
+            rim_fac_src = rim_mask.outputs[0]
+        else:
+            rim_fac_src = rim_step.outputs[0]
+        rim_str = N('ShaderNodeMath')
+        rim_str.operation = 'MULTIPLY'
+        rim_str.inputs[1].default_value = 0.42
+        lk(rim_fac_src, rim_str.inputs[0])
+        mix = N('ShaderNodeMix')
+        mix.data_type = 'RGBA'
+        mix.blend_type = 'ADD'
+        mix.clamp_result = True
+        mix.inputs[7].default_value = rim_cor
+        lk(rim_str.outputs[0], mix.inputs[0])
+        lk(src, mix.inputs[6])
+        lk(mix.outputs[2], em.inputs[0])
 
-# --- Freestyle SOMENTE em sólidos reais (NUNCA em Agua_FX / espuma / gotas!) ---
+def aplicar_on_twos(objs, step=2.0):
+    """Aplica animação 'on twos' (12 fps) nos personagens/props mantendo câmera em 24 fps."""
+    total = 0
+    for ob in objs:
+        ad = getattr(ob, 'animation_data', None)
+        if not ad or not ad.action:
+            continue
+        act = ad.action
+        fcurves = []
+        if hasattr(act, 'fcurves') and act.fcurves:
+            fcurves.extend(list(act.fcurves))
+        if hasattr(act, 'layers'):
+            for lay in act.layers:
+                for stp in getattr(lay, 'strips', []):
+                    for bag in getattr(stp, 'channelbags', []):
+                        fcurves.extend(list(getattr(bag, 'fcurves', [])))
+        for fc in fcurves:
+            m_st = fc.modifiers.new(type='STEPPED')
+            m_st.frame_step = step
+            total += 1
+    print(f'[v6 Anime 2D] On-twos (12 fps) aplicado em {total} curvas de animacao.', flush=True)
+
+look_anime_2d()
+aplicar_on_twos([K, M, nodachi, bainha, remo, faca], step=2.0)
+
+# --- Freestyle Caligráfico 2D SOMENTE em sólidos reais (NUNCA em Agua_FX / espuma / gotas!) ---
 sc.render.use_freestyle = True
 vl = sc.view_layers[0]
 vl.use_freestyle = True
 fs = vl.freestyle_settings
-fs.crease_angle = radians(130)
+fs.crease_angle = radians(128)
 while len(fs.linesets) > 0:
     fs.linesets.remove(fs.linesets[0])
 
-def add_lineset(nome, cols, thickness, col_rgb=(0.078, 0.063, 0.086), crease=True):
+def add_lineset(nome, cols, thickness, col_rgb=(0.055, 0.042, 0.068), crease=True, caligrafico=False):
     ls = fs.linesets.new(nome)
     ls.select_silhouette = True
     ls.select_border = True
@@ -445,11 +513,19 @@ def add_lineset(nome, cols, thickness, col_rgb=(0.078, 0.063, 0.086), crease=Tru
     st.thickness = thickness
     st.caps = 'ROUND'
     st.geometry_modifiers.new('Suavizar', 'TIP_REMOVER')
+    if caligrafico:
+        cal = st.thickness_modifiers.new('Caligrafia', 'CALLIGRAPHY')
+        cal.orientation = radians(52)
+        cal.thickness_min = max(1.0, thickness * 0.52)
+        cal.thickness_max = thickness * 1.55
+        noi = st.geometry_modifiers.new('Organico', 'PERLIN_NOISE_1D')
+        noi.amplitude = 0.42
+        noi.frequency = 0.07
 
-add_lineset('Herois', [col_K, col_M, col_obj], 2.4, (0.078, 0.063, 0.086), crease=True)
+add_lineset('Herois', [col_K, col_M, col_obj], 2.5, (0.055, 0.042, 0.068), crease=True, caligrafico=True)
 col_fun = b.data.collections.get('Funashima')
 if col_fun:
-    add_lineset('Cenario', [col_fun], 1.1, (0.12, 0.15, 0.24), crease=False)
+    add_lineset('Cenario', [col_fun], 1.1, (0.11, 0.14, 0.24), crease=False, caligrafico=False)
 
 sc.frame_set(0)
 sc.render.use_sequencer = False
@@ -459,4 +535,4 @@ b.ops.wm.save_as_mainfile(
     compress=True,
     relative_remap=True,
 )
-print('CENA v5 (Cinema/Anime) SALVA:', cenas_dir / 'Musashi-Piloto.blend', 'folgas:', len(folgas), flush=True)
+print('CENA v6 (Caminho A — 2D Anime Blender) SALVA:', cenas_dir / 'Musashi-Piloto.blend', 'folgas:', len(folgas), flush=True)
