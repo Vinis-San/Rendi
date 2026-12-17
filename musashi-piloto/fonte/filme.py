@@ -161,7 +161,7 @@ faca = importar_sculta('faca_curta', m.co, {'aco': 'dce6f0/768ba1', 'guarda': '2
 # Lascas de madeira voando em P02 (f54..f108)
 lascas = []
 for j in range(5):
-    la = box(f'Lasca_{j}', (0, 0, -10), (0.045, 0.014, 0.008), 'd8aa6e/8a5e36', m.co)
+    la = box(f'Lasca_{j}', (0, 0, -10), (0.045, 0.014, 0.008), 'd8aa6e/8a5e36', None)
     lascas.append(la)
     for k in range(3):
         t0 = 60 + k * 14 + j * 2
@@ -175,7 +175,7 @@ for j in range(5):
 def splash_rings(cx, cy, f_hit, n_rings=3):
     for n in range(n_rings):
         ring = line('Onda água', [(0.24 * cos(t), 0.18 * sin(t), 0) for t in np.linspace(0, 2 * pi, 20)],
-                    0.015, '#f4efe0', m.co, cy=True)
+                    0.015, '#f4efe0', None, cy=True)
         ring.location = (cx, cy, 0.045)
         for fr, sc_xy in [(f_hit - 1, 0.01), (f_hit + n * 4, 0.35), (f_hit + 12 + n * 5, 1.45), (f_hit + 24 + n * 5, 2.2)]:
             if fr <= 383:
@@ -185,7 +185,7 @@ splash_rings(-0.22, 0.15, 134, 3)
 splash_rings(-3.30, 0.00, 318, 3)
 
 for j in range(10):
-    gota = egg(f'Gota_{j}', (0, 0, -10), (0.022, 0.022, 0.036), '#fff6de', m.co, 8)
+    gota = egg(f'Gota_{j}', (0, 0, -10), (0.022, 0.022, 0.036), '#fff6de', None, 8)
     for fr, dx, dz in [(317, 0, -10), (318, 0.05 * cos(j), 0.06), (324, 0.28 * cos(j * 1.7), 0.42), (332, 0.45 * cos(j * 1.7), 0.02), (334, 0, -10)]:
         key(gota, 'location', fr, (-3.30 + dx, 0.28 * sin(j * 1.7), dz))
 
@@ -359,6 +359,9 @@ markers = sorted(sc.timeline_markers, key=lambda k: k.frame)
     json.dumps(folgas, ensure_ascii=False, indent=1),
     encoding='utf-8',
 )
+
+import arte
+arte.volume()
 
 sc.frame_set(0)
 sc.render.use_sequencer = False
