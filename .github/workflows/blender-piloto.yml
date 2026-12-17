@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -96,8 +96,8 @@ jobs:
       - name: Renderizar fatia ${{ matrix.k }}
         run: |
           t0=$(date +%s)
-          de=$(( ${{ matrix.k }} * 32 ))
-          ate=$(( de + 32 ))
+          de=$(( ${{ matrix.k }} * 24 ))
+          ate=$(( de + 24 ))
           cd "$PASTA"
           "$BLENDER_DIR/blender" -b --factory-startup --python-exit-code 3 cenas/Musashi-Piloto.blend -P fonte/render_faixa.py -- "$de" "$ate" frames
           echo "parte ${{ matrix.k }} ($de..$((ate-1))): $(( $(date +%s) - t0 )) s" | tee "tempo-${{ matrix.k }}.txt"

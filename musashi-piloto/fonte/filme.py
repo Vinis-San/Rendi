@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from estudio import setup
 import mundo as m
 from mundo import key, box, obj, line, pigment
+import maos
 import rio
 
 P = Path(__file__).resolve().parent
@@ -18,7 +19,7 @@ D = P.parent
 OBJ_DIR = D / 'objetos'
 
 sc = setup()
-sc.name = 'Musashi • Piloto 15s'
+sc.name = 'Musashi • Piloto v2'
 sc.frame_start = 0
 sc.frame_end = 383
 sc.cycles.max_bounces = 1
@@ -35,13 +36,11 @@ cd.sensor_fit = 'VERTICAL'
 cd.sensor_height = 36
 cd.clip_start = 0.018
 cd.dof.use_dof = True
-cd.dof.aperture_fstop = 7.0
+cd.dof.aperture_fstop = 8.0
 
 rio.sky(sc)
 R = random.Random(1612)
-u = R.uniform
 
-# --- Helpers de cenário e props ---
 def egg(name, p, r, h, parent=None, n=14):
     V, F = [], []
     angs = np.linspace(-1.569, 1.569, 12)
@@ -102,26 +101,34 @@ def load_ator(name):
     sc.collection.children.link(col)
     rig = next(o for o in col.objects if o.type == 'ARMATURE')
     rig.rotation_mode = 'XYZ'
-    return rig, col
+    ctrl = next((o for o in col.objects if 'Expressão' in o.name), None)
+    return rig, col, ctrl
 
 def move(o, f, pos, x=0, y=0, z=0):
     key(o, 'location', f, pos)
     key(o, 'rotation_euler', f, tuple(radians(a) for a in (x, y, z)))
+
+def fechar_mao(rig, f, side, tipo='pegar'):
+    for bname, quat in maos.pose(side, tipo).items():
+        if bname in rig.pose.bones:
+            pb = rig.pose.bones[bname]
+            pb.rotation_quaternion = quat
+            pb.keyframe_insert('rotation_quaternion', frame=f)
 
 # --- Cenário: Praia de Funashima e Estreito de Kanmon (1612) ---
 m.group('Funashima')
 ilha = obj('Ilha de Funashima')
 m.water(ilha, 36)
 
-# Banco de areia inclinada entrando no mar
-box('Areia seca', (4.5, 0.0, 0.10), (14.0, 26.0, 0.28), 'deb886/9c7458', ilha, 0.06)
-praia = box('Areia molhada', (-1.5, 0.0, -0.02), (6.5, 26.0, 0.14), 'c4986a/7f5a44', ilha, 0.03)
-praia.rotation_euler.y = radians(2.4)
+# Areia seca à direita (+X) descendo até a linha da água em x ~ -1.8
+box('Areia seca', (6.2, 0.0, 0.08), (12.5, 26.0, 0.24), 'deb886/9c7458', ilha, 0.06)
+praia = box('Areia molhada', (-0.3, 0.0, -0.02), (4.6, 26.0, 0.14), 'c4986a/7f5a44', ilha, 0.03)
+praia.rotation_euler.y = radians(2.2)
 
-# Espuma na linha da maré
+# Espuma na linha da maré (x ~ -2.1)
 for j in range(28):
     y = -11.0 + j * 0.85
-    esp = line('Espuma maré', [(-2.65 + 0.12 * sin(k + j), y + k * 0.18, 0.042) for k in range(6)],
+    esp = line('Espuma maré', [(-2.15 + 0.12 * sin(k + j), y + k * 0.18, 0.042) for k in range(6)],
                0.024, '#eaf3ec', ilha, [0.15, 0.8, 1.0, 0.9, 0.6, 0.1])
     for f in (0, 192, 383):
         key(esp, 'location', f, (0.08 * sin(f * 0.06 + j), 0, 0.008 * cos(f * 0.08 + j)))
@@ -134,9 +141,18 @@ for x, y, w, h in [(-24.0, 24.0, 18.0, 3.2), (4.0, 28.0, 26.0, 4.8), (24.0, 22.0
     egg('Ilha distante', (x, y, -0.2), (w * 0.5, 4.5, h), '#7da3b8', ilha, 14)
 
 # --- Elenco ---
-K, col_K = load_ator('KOJIRO')
-M, col_M = load_ator('MUSASHI')
+K, col_K, ctrl_K = load_ator('KOJIRO')
+M, col_M, ctrl_M = load_ator('MUSASHI')
 poses = json.loads((D / 'elenco' / 'poses.json').read_text(encoding='utf-8'))
+
+if ctrl_K:
+    ctrl_K['Tensão'] = 0.65
+    ctrl_K.keyframe_insert('["Tensão"]', frame=0)
+    ctrl_K['Tensão'] = 0.85
+    ctrl_K.keyframe_insert('["Tensão"]', frame=174)
+if ctrl_M:
+    ctrl_M['Tensão'] = 0.55
+    ctrl_M.keyframe_insert('["Tensão"]', frame=54)
 
 def pose(r, f, nome, pos, ang_z, head=(0, 0, 0), lean=(0, 0, 0)):
     key(r, 'location', f, pos)
@@ -158,122 +174,142 @@ bainha = importar_sculta('bainha', m.co, {'laca': '1d1a26/0e0d15', 'ouro': 'e3b3
 remo = importar_sculta('remo_entalhado', m.co, {'madeira_remo': '9e6f40/5c3b25', 'madeira_entalhe': 'c99a62/7d5535'})
 faca = importar_sculta('faca_curta', m.co, {'aco': 'dce6f0/768ba1', 'guarda': '2a2e3b', 'punho': '282330/15121d'})
 
-# Lascas de madeira voando em P02 (f54..f108)
-lascas = []
+# --- Trajetória do Barco (proa local +Y -> rot z=-90° aponta proa para +X rumo à praia!) ---
+def barco_pos(f):
+    if f < 54:
+        return (-6.80, -0.05, 0.02)
+    if f <= 108:
+        t = (f - 54) / 54.0
+        return (-6.80 + 0.75 * t, -0.05, 0.02 + 0.016 * sin(f * 0.22))
+    if f < 258:
+        t = (f - 108) / 150.0
+        return (-6.05 + 1.85 * t, -0.05, 0.02 + 0.016 * sin(f * 0.20))
+    # Desacelera encostando na linha da maré (proa chega em x ~ -2.1)
+    t = min(1.0, (f - 258) / 42.0)
+    ease = 1.0 - (1.0 - t) ** 2
+    return (-4.20 + 0.50 * ease, -0.05, 0.02 + 0.010 * sin(f * 0.16))
+
+for f in [0, 54, 80, 108, 174, 258, 300, 342, 383]:
+    bx, by, bz = barco_pos(f)
+    move(barco, f, (bx, by, bz), z=-90, x=1.2 * sin(f * 0.15))
+
+# Lascas de madeira voando em P02 (f58..f106) na frente do remo
 for j in range(5):
-    la = box(f'Lasca_{j}', (0, 0, -10), (0.045, 0.014, 0.008), 'd8aa6e/8a5e36', None)
-    lascas.append(la)
+    la = box(f'Lasca_{j}', (0, 0, -10), (0.042, 0.014, 0.008), 'd8aa6e/8a5e36', None)
     for k in range(3):
         t0 = 60 + k * 14 + j * 2
-        if t0 < 106:
-            key(la, 'location', t0 - 1, (-7.1, -0.1, -10))
-            key(la, 'location', t0, (-7.12 + 0.05 * j, -0.15, 0.85))
-            key(la, 'location', t0 + 8, (-6.85 + 0.14 * j, -0.35 - 0.08 * j, 0.55))
-            key(la, 'location', t0 + 12, (-6.8, -0.4, -10))
+        if t0 < 105:
+            bx0, by0, bz0 = barco_pos(t0)
+            key(la, 'location', t0 - 1, (bx0, by0, -10))
+            key(la, 'location', t0, (bx0 + 0.42, by0 + 0.05 * (j - 2), bz0 + 0.88))
+            key(la, 'location', t0 + 8, (bx0 + 0.65 + 0.06 * j, by0 - 0.18 - 0.04 * j, bz0 + 0.52))
+            key(la, 'location', t0 + 11, (bx0 + 0.65, by0, -10))
 
-# Ondas e gotas da bainha (P03, f128..f172) e do salto (P06, f314..f342)
+# Ondas e gotas da bainha (P03, f132) e do salto de Musashi (P06, f318)
 def splash_rings(cx, cy, f_hit, n_rings=3):
     for n in range(n_rings):
-        ring = line('Onda água', [(0.24 * cos(t), 0.18 * sin(t), 0) for t in np.linspace(0, 2 * pi, 20)],
-                    0.015, '#f4efe0', None, cy=True)
-        ring.location = (cx, cy, 0.045)
+        ring = line('Onda água', [(0.22 * cos(t), 0.18 * sin(t), 0) for t in np.linspace(0, 2 * pi, 20)],
+                    0.016, '#f4efe0', None, cy=True)
+        ring.location = (cx, cy, 0.046)
         for fr, sc_xy in [(f_hit - 1, 0.01), (f_hit + n * 4, 0.35), (f_hit + 12 + n * 5, 1.45), (f_hit + 24 + n * 5, 2.2)]:
             if fr <= 383:
                 key(ring, 'scale', fr, (sc_xy, sc_xy, 1.0))
 
-splash_rings(-0.22, 0.15, 134, 3)
-splash_rings(-3.30, 0.00, 318, 3)
+splash_rings(0.10, 0.10, 132, 3)
+splash_rings(-2.15, 0.00, 318, 3)
 
-for j in range(10):
-    gota = egg(f'Gota_{j}', (0, 0, -10), (0.022, 0.022, 0.036), '#fff6de', None, 8)
-    for fr, dx, dz in [(317, 0, -10), (318, 0.05 * cos(j), 0.06), (324, 0.28 * cos(j * 1.7), 0.42), (332, 0.45 * cos(j * 1.7), 0.02), (334, 0, -10)]:
-        key(gota, 'location', fr, (-3.30 + dx, 0.28 * sin(j * 1.7), dz))
+for j in range(12):
+    gota = egg(f'Gota_{j}', (0, 0, -10), (0.022, 0.022, 0.038), '#fff6de', None, 8)
+    for fr, dx, dz in [(317, 0, -10), (318, 0.06 * cos(j), 0.06), (324, 0.30 * cos(j * 1.6), 0.46), (332, 0.48 * cos(j * 1.6), 0.02), (334, 0, -10)]:
+        key(gota, 'location', fr, (-2.15 + dx, 0.30 * sin(j * 1.6), dz))
 
-# --- Trajetória do Barco (P02 até P07) ---
-def barco_pos(f):
-    if f < 258:
-        t = max(0.0, (f - 54) / 204.0)
-        return (-8.5 + 3.7 * t, -0.15, 0.02 + 0.018 * sin(f * 0.22))
-    # Desacelera encostando na areia rasa
-    t = min(1.0, (f - 258) / 42.0)
-    ease = 1.0 - (1.0 - t) ** 2
-    return (-4.8 + 0.55 * ease, -0.15, 0.02 + 0.01 * sin(f * 0.18))
-
-for f in [0, 54, 108, 174, 258, 300, 342, 383]:
-    bx, by, bz = barco_pos(f)
-    move(barco, f, (bx, by, bz), z=90, x=1.5 * sin(f * 0.15))
-
-# --- Animação dos Personagens & Props ---
-# Kojirō na praia rasa (x ~ 0.05, y ~ 0.10, z ~ 0.02)
-for f in [0, 24, 53, 108, 134, 173, 174, 216, 257, 342, 383]:
+# --- Animação dos Personagens ---
+# KOJIRO em x=+0.80, y=0.0, z=0.03, ang_z=-90° -> OLHANDO PARA -X (mar e Musashi!)
+for f in [0, 26, 53, 108, 132, 173, 174, 216, 257, 342, 383]:
     p_nome = 'Segurar' if f < 174 else 'Base'
     if f in (216, 257, 342, 383):
         p_nome = 'Segurar'
-    pose(K, f, p_nome, (0.08, 0.12, 0.03), 90, head=(0, -4 if f >= 174 else 2, -6 if f >= 174 else 0))
+    pose(K, f, p_nome, (0.80, 0.00, 0.03), -90, head=(0, 3 if f < 174 else -2, 0))
+    fechar_mao(K, f, 'R', 'pegar')
+    fechar_mao(K, f, 'L', 'aberta' if 118 <= f <= 173 else 'pegar')
 
-# Musashi no barco (P02, P05) e saltando para a maré rasa (P06, P07)
+# MUSASHI no barco (ang_z=+90° -> OLHANDO PARA +X rumo à praia e a Kojirō!)
 for f in [0, 53]:
-    pose(M, f, 'Sentar', (-8.4, -0.15, 0.14), -90)
-for f in [54, 80, 107]:
+    pose(M, f, 'Sentar', (-7.10, -0.05, 0.16), 90)
+for f in [54, 68, 82, 96, 107]:
     bx, by, bz = barco_pos(f)
-    pose(M, f, 'Sentar', (bx + 0.35, by, bz + 0.12), -90, head=(0, 8, -4))
+    pose(M, f, 'Sentar', (bx - 0.30, by, bz + 0.14), 90, head=(0, 12, 0))
+    fechar_mao(M, f, 'L', 'pegar')
+    fechar_mao(M, f, 'R', 'pegar')
 for f in [258, 280, 299]:
     bx, by, bz = barco_pos(f)
-    pose(M, f, 'Em pé após esforço', (bx + 1.15, by, bz + 0.20), -90, head=(0, 2, 0))
+    pose(M, f, 'Segurar', (bx + 0.75, by, bz + 0.24), 90, head=(0, 2, 0))
+    fechar_mao(M, f, 'L', 'pegar')
+    fechar_mao(M, f, 'R', 'pegar')
 for f, pos_m, p_m, lean_m in [
-    (300, (-3.65, -0.05, 0.24), 'Passada de perfil', (0, 8, 0)),
-    (318, (-3.30, 0.00, 0.02), 'Agachar', (0, 10, 0)),
-    (335, (-3.25, 0.00, 0.03), 'Em pé após esforço', (0, 2, 0)),
-    (342, (-3.22, 0.00, 0.03), 'Segurar', (0, -2, 0)),
-    (383, (-3.18, 0.00, 0.03), 'Segurar', (0, -3, 0)),
+    (300, (-2.85, 0.00, 0.34), 'Passada de perfil', (0, 8, 0)),
+    (310, (-2.48, 0.00, 0.42), 'Passada de perfil', (0, 10, 0)),
+    (318, (-2.15, 0.00, 0.02), 'Agachar', (0, 12, 0)),
+    (332, (-2.12, 0.00, 0.03), 'Em pé após esforço', (0, 2, 0)),
+    (342, (-2.10, 0.00, 0.03), 'Segurar', (0, 0, 0)),
+    (383, (-2.08, 0.00, 0.03), 'Segurar', (0, 0, 0)),
 ]:
-    pose(M, f, p_m, pos_m, -90, head=(0, -3, 0), lean=lean_m)
+    pose(M, f, p_m, pos_m, 90, head=(0, -2, 0), lean=lean_m)
+    fechar_mao(M, f, 'L', 'pegar')
+    fechar_mao(M, f, 'R', 'pegar')
 
-# Posição da Nodachi (P01 desembainhando, P04 e P07 em guarda)
+# --- Posição dos Props (sempre NA FRENTE do tronco do ator, alcance natural!) ---
+# Nodachi (na frente de Kojirō em x ~ 0.38..0.46, lâmina subindo para -X/+Z!)
+# rot_y=-35° inclina eixo +Z da espada para -X (em direção ao mar/Musashi!)
 for f, pos_n, rot_n in [
-    (0,   (-0.18, -0.15, 0.92), (72, 18, -10)),
-    (26,  (-0.08, -0.22, 1.05), (58, 10, -25)),
-    (53,  (-0.04, -0.26, 1.16), (42, -5, -45)),
-    (108, (-0.04, -0.24, 1.14), (36, -8, -50)),
-    (174, (-0.06, -0.22, 1.10), (34, -10, -55)),
-    (257, (-0.04, -0.24, 1.14), (30, -8, -52)),
-    (342, (-0.05, -0.24, 1.12), (32, -8, -54)),
-    (383, (-0.05, -0.24, 1.12), (32, -8, -54)),
+    (0,   (0.56, 0.14, 0.92), (0, -78, 0)),
+    (26,  (0.46, -0.04, 1.02), (0, -56, 0)),
+    (53,  (0.40, -0.06, 1.08), (0, -34, 0)),
+    (108, (0.40, -0.06, 1.08), (0, -34, 0)),
+    (174, (0.42, -0.02, 1.02), (0, -38, 0)),
+    (216, (0.40, -0.02, 1.04), (0, -34, 0)),
+    (257, (0.40, -0.02, 1.06), (0, -32, 0)),
+    (342, (0.42, -0.02, 1.04), (0, -34, 0)),
+    (383, (0.42, -0.02, 1.04), (0, -34, 0)),
 ]:
     move(nodachi, f, pos_n, *rot_n)
 
-# Posição da Bainha (P01 na mão esquerda, P03 caindo e flutuando na maré)
+# Bainha (P01 na mão esquerda em x=0.52, P03 cai da mão até a água rasa em x=0.10, z=0.05)
 for f, pos_b, rot_b in [
-    (0,   (-0.20, -0.16, 0.90), (72, 18, -10)),
-    (53,  (-0.22, 0.08, 0.88), (68, 12, 10)),
-    (108, (-0.22, 0.12, 0.86), (72, 8, 15)),
-    (124, (-0.22, 0.15, 0.62), (82, 4, 25)),
-    (134, (-0.22, 0.15, 0.05), (90, 2, 32)),
-    (173, (-0.25, 0.22, 0.04), (90, 0, 38)),
-    (174, (-0.25, 0.22, -5.0), (90, 0, 38)),
-    (383, (-0.25, 0.22, -5.0), (90, 0, 38)),
+    (0,   (0.54, 0.16, 0.90), (0, -78, 0)),
+    (53,  (0.48, 0.18, 0.88), (0, -68, 0)),
+    (108, (0.44, 0.18, 0.86), (0, -70, 0)),
+    (118, (0.34, 0.16, 0.72), (0, -78, 0)),
+    (126, (0.20, 0.14, 0.36), (0, -84, 0)),
+    (132, (0.10, 0.12, 0.05), (0, -89, 10)),
+    (173, (0.04, 0.14, 0.04), (0, -90, 18)),
+    (174, (0.04, 0.14, -5.0), (0, -90, 18)),
+    (383, (0.04, 0.14, -5.0), (0, -90, 18)),
 ]:
     move(bainha, f, pos_b, *rot_b)
 
-# Remo entalhado (P02 sendo lascado, P05-P07 na mão/ombro de Musashi)
-for f in [54, 80, 107]:
+# Remo entalhado (P02 atravessado na frente de Musashi com a pá para +Y/+X longe da câmera!; P05-P07 em guarda rumo a +X!)
+for f in [54, 68, 82, 96, 107]:
     bx, by, bz = barco_pos(f)
-    move(remo, f, (bx + 0.68, by - 0.22, bz + 0.68), 64, 12, 18)
-for f in [258, 299]:
+    # rot_x=-72°, rot_z=-20° coloca a pá do remo indo para frente (+X) e ligeiramente para longe da câmera (+Y)!
+    move(remo, f, (bx + 0.02, by - 0.18, bz + 0.82), -72, 20, -25)
+for f in [258, 280, 299]:
     bx, by, bz = barco_pos(f)
-    move(remo, f, (bx + 1.32, by - 0.24, bz + 0.88), 32, 8, 0)
+    move(remo, f, (bx + 1.12, by - 0.04, bz + 0.98), 0, 32, 0)
 for f, pos_r, rot_r in [
-    (300, (-3.45, -0.25, 0.92), (24, 12, 0)),
-    (318, (-3.12, -0.24, 0.72), (18, 16, 0)),
-    (342, (-3.05, -0.26, 1.05), (48, 22, -12)),
-    (383, (-3.02, -0.26, 1.08), (52, 24, -14)),
+    (300, (-2.50, -0.06, 1.05), (0, 28, 0)),
+    (310, (-2.12, -0.06, 1.10), (0, 24, 0)),
+    (318, (-1.78, -0.06, 0.78), (0, 26, 0)),
+    (332, (-1.75, -0.04, 0.96), (0, 30, 0)),
+    (342, (-1.72, -0.02, 0.98), (0, 34, 0)),
+    (383, (-1.70, -0.02, 1.00), (0, 36, 0)),
 ]:
     move(remo, f, pos_r, *rot_r)
 
-# Faca curta (P02 raspando a pá do remo, depois recolhida)
-for f, dx, dz, rx in [(54, 0.88, 0.88, -35), (68, 0.96, 0.84, -45), (82, 0.88, 0.90, -30), (96, 0.98, 0.84, -48), (107, 0.86, 0.86, -32)]:
+# Faca curta (P02 na mão direita de Musashi raspando a pá do remo em 3 passadas nítidas)
+for f, dy_s, dz_s in [(54, 0.08, 0.90), (68, 0.24, 0.86), (82, 0.08, 0.91), (96, 0.26, 0.85), (107, 0.10, 0.89)]:
     bx, by, bz = barco_pos(f)
-    move(faca, f, (bx + dx, by - 0.16, bz + dz), rx, 10, 75)
+    move(faca, f, (bx + 0.26, by + dy_s, bz + dz_s), -55, 18, 15)
 for f in [0, 53, 108, 383]:
     move(faca, f, (-10, -10, -10))
 
@@ -304,26 +340,30 @@ def ik(rig, f, side, target, pole):
     return round((rig.matrix_world @ H.head - Vector(target)).length * 1000.0, 2)
 
 folgas = []
-for f in [0, 26, 53, 174, 216, 257, 342, 383]:
+for f in [0, 26, 53, 108, 174, 216, 257, 342, 383]:
     sc.frame_set(f)
     b.context.view_layer.update()
-    p_mao_d = nodachi.matrix_world @ Vector((0, 0, 0.18))
-    p_mao_e = nodachi.matrix_world @ Vector((0, 0, 0.06)) if f >= 174 else bainha.matrix_world @ Vector((0, 0, 0.72))
-    fd = ik(K, f, 'R', p_mao_d, (0.4, -0.6, -0.6))
-    fe = ik(K, f, 'L', p_mao_e, (-0.4, -0.6, -0.6))
+    p_mao_d = nodachi.matrix_world @ Vector((0, 0, 0.20))
+    fd = ik(K, f, 'R', p_mao_d, (0.3, 0.3, -0.8))
+    if f <= 108:
+        p_mao_e = bainha.matrix_world @ Vector((0, 0, 0.72))
+        fe = ik(K, f, 'L', p_mao_e, (-0.3, 0.3, -0.8))
+    else:
+        p_mao_e = nodachi.matrix_world @ Vector((0, 0, 0.06))
+        fe = ik(K, f, 'L', p_mao_e, (-0.3, 0.3, -0.8))
     folgas.append(dict(frame=f, ator='KOJIRO', mao_D_mm=fd, mao_E_mm=fe))
 
-for f in [54, 68, 82, 96, 107, 258, 299, 300, 318, 342, 383]:
+for f in [54, 68, 82, 96, 107, 258, 280, 299, 300, 310, 318, 332, 342, 383]:
     sc.frame_set(f)
     b.context.view_layer.update()
     if f <= 107:
-        p_mao_e = remo.matrix_world @ Vector((0, 0, 0.45))
+        p_mao_e = remo.matrix_world @ Vector((0, 0, 0.38))
         p_mao_d = faca.matrix_world @ Vector((0, 0, 0.06))
     else:
-        p_mao_d = remo.matrix_world @ Vector((0, 0, 0.35))
+        p_mao_d = remo.matrix_world @ Vector((0, 0, 0.36))
         p_mao_e = remo.matrix_world @ Vector((0, 0, 0.12))
-    fd = ik(M, f, 'R', p_mao_d, (0.5, -0.5, -0.6))
-    fe = ik(M, f, 'L', p_mao_e, (-0.5, -0.5, -0.6))
+    fd = ik(M, f, 'R', p_mao_d, (0.3, 0.3, -0.8))
+    fe = ik(M, f, 'L', p_mao_e, (-0.3, 0.3, -0.8))
     folgas.append(dict(frame=f, ator='MUSASHI', mao_D_mm=fd, mao_E_mm=fe))
 
 # --- Câmera nos 7 planos ---
@@ -371,4 +411,4 @@ b.ops.wm.save_as_mainfile(
     compress=True,
     relative_remap=True,
 )
-print('CENA SALVA:', cenas_dir / 'Musashi-Piloto.blend', 'folgas:', len(folgas), flush=True)
+print('CENA v2 SALVA:', cenas_dir / 'Musashi-Piloto.blend', 'folgas:', len(folgas), flush=True)
