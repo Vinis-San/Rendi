@@ -136,7 +136,7 @@ for y in ys:
         V_praia.append((float(x), float(y), float(z)))
 F_praia = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i)
            for j in range(ny - 1) for i in range(nx - 1)]
-praia_mesh = m.mesh('Praia curva', V_praia, F_praia, 'deb886/9c7458', ilha)
+praia_mesh = m.mesh('Praia curva', V_praia, F_praia, 'e8b88a/6b6a82', ilha)
 praia_mesh.data.polygons.foreach_set('use_smooth', np.ones(len(F_praia), bool))
 
 # Espuma suave seguindo a curva natural da linha d'água
@@ -229,9 +229,9 @@ def splash_rings(cx, cy, f_hit, n_rings=3):
         ring = line('Onda água', [(0.24 * cos(t), 0.18 * sin(t), 0) for t in np.linspace(0, 2 * pi, 20)],
                     0.016, '#f4efe0', None, cy=True)
         ring.location = (cx, cy, 0.046)
-        for fr, sc_xy in [(f_hit - 1, 0.01), (f_hit + n * 4, 0.35), (f_hit + 12 + n * 5, 1.45), (f_hit + 24 + n * 5, 2.2)]:
+        for fr, sc_xy in [(f_hit - 1, 0.001), (f_hit + n * 4, 0.35), (f_hit + 12 + n * 5, 1.45), (f_hit + 24 + n * 5, 2.2), (f_hit + 30 + n * 5, 0.001)]:
             if fr <= 383:
-                key(ring, 'scale', fr, (sc_xy, sc_xy, 1.0))
+                key(ring, 'scale', fr, (sc_xy, sc_xy, 1.0 if sc_xy > 0.01 else 0.001))
 
 splash_rings(-0.45, 0.10, 132, 3)
 splash_rings(-1.65, 0.00, 318, 3)
@@ -420,6 +420,40 @@ markers = sorted(sc.timeline_markers, key=lambda k: k.frame)
 
 import arte
 arte.volume()
+
+# --- Traço de nanquim Freestyle (estilo desenhado/anime — camera-e-luz.md) ---
+sc.render.use_freestyle = True
+vl = sc.view_layers[0]
+vl.use_freestyle = True
+fs = vl.freestyle_settings
+fs.crease_angle = radians(128)
+while len(fs.linesets) > 0:
+    fs.linesets.remove(fs.linesets[0])
+
+def add_lineset(nome, cols, thickness, col_rgb=(0.078, 0.063, 0.086), crease=True):
+    ls = fs.linesets.new(nome)
+    ls.select_silhouette = True
+    ls.select_border = True
+    ls.select_contour = True
+    ls.select_crease = crease
+    ls.select_by_collection = True
+    if cols:
+        grp = b.data.collections.new('FS_' + nome)
+        for c in cols:
+            for o in c.objects:
+                if o.type == 'MESH' and o.name not in grp.objects:
+                    grp.objects.link(o)
+        ls.collection = grp
+    st = ls.linestyle
+    st.color = col_rgb
+    st.thickness = thickness
+    st.caps = 'ROUND'
+    st.geometry_modifiers.new('Suavizar', 'TIP_REMOVER')
+
+add_lineset('Herois', [col_K, col_M, m.co], 3.8, (0.078, 0.063, 0.086), crease=True)
+col_fun = b.data.collections.get('Funashima')
+if col_fun:
+    add_lineset('Cenario', [col_fun], 1.6, (0.11, 0.14, 0.22), crease=False)
 
 sc.frame_set(0)
 sc.render.use_sequencer = False

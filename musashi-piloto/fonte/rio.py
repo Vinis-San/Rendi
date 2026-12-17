@@ -27,11 +27,11 @@ def sky(sc):
  vec=make('TexCoord').outputs['Generated']
  sep=setv(make('SeparateXYZ'),0,vec)
  z=op('ABSOLUTE',sep.outputs['Z'],0)
- c=ramp(z,[(0,'ffefcd'),(.052,'c4edfa'),(.22,'61c7f6'),(.57,'358de7'),(1.,'2376cc')])
+ c=ramp(z,[(0,'f3b186'),(.06,'e89d7c'),(.18,'7b98c9'),(.48,'364a7e'),(1.,'293b5d')])
  n=make('TexNoise');setv(n,0,vec);setv(n,'Scale',5.5);setv(n,'Detail',3.)
  mix=make('MixRGB')
- setv(mix,0,op('MINIMUM',.77,op('MAXIMUM',0,op('MULTIPLY',11,op('SUBTRACT',n.outputs['Fac'],.535)))))
- setv(mix,1,c);setv(mix,2,rgb('fffbe7'))
+ setv(mix,0,op('MINIMUM',.72,op('MAXIMUM',0,op('MULTIPLY',11,op('SUBTRACT',n.outputs['Fac'],.55)))))
+ setv(mix,1,c);setv(mix,2,rgb('f9dfc6'))
  bg=setv(make('Background'),0,mix.outputs[0]);setv(make('OutputWorld'),0,bg.outputs[0])
 def material(mud=False):
  mat=b.data.materials.new('Torrente • limo e espuma' if mud else 'Rio • corrente e reflexos')

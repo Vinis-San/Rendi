@@ -37,8 +37,8 @@ def montar(shot):
          (-0.60, -2.95, 1.02), (-0.75, -2.55, 0.88),
          (-2.35, 0.00, 0.82), (-1.75, 0.00, 0.68), 36)
 
-    # P07: Confronto frente a frente — Musashi (x=-1.65) e Kojirō (x=+0.55) 100% dentro do quadro 9:16!
-    # Largura visível em D=5.6m, lens=28mm -> W = 5.6 * (20.25/28) = 4.05 m (sobra 0.9m de cada lado!)
-    shot(342, 384, 'P07 Frente a frente: remo x nodachi',
-         (-0.55, -5.85, 1.18), (-0.55, -5.25, 1.24),
-         (-0.55, 0.00, 1.04), (-0.55, 0.00, 1.08), 28)
+    # P07: Confronto em profundidade por cima do ombro (OTS anime — regra C10):
+    # Musashi em primeiro plano à esquerda (remo apontando para direita), Kojirō em profundidade à direita!
+    shot(342, 384, 'P07 Frente a frente (OTS anime)',
+         (-2.75, -1.65, 1.48), (-2.45, -1.35, 1.54),
+         (0.25, 0.05, 1.24), (0.35, 0.05, 1.28), 38)
