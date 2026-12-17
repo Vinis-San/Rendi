@@ -4,6 +4,10 @@ on:
   push:
     branches: ["blender/**"]
 
+concurrency:
+  group: blender-piloto
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -149,6 +153,7 @@ jobs:
         run: |
           tag="render-musashi-piloto"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$tag" musashi-piloto/entrega/* --title "Musashi Piloto 15s" --notes "Render paralelo Blender 5.2.2 (12 shards)." --target "$GITHUB_SHA"
+          git push origin ":refs/tags/$tag" 2>/dev/null || true
+          gh release create "$tag" musashi-piloto/entrega/* --title "Musashi Piloto 15s" --notes "Render paralelo Blender 5.2.2 (16 shards)." --target main
       - name: Apagar branch temporaria
         run: git push origin --delete "$GITHUB_REF_NAME" || true

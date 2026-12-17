@@ -1,0 +1,30 @@
+name: resgatar-v5
+
+on:
+  push:
+    branches: ["resgatar/**"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar artifact entrega-musashi-piloto da run 50085967086
+        run: |
+          mkdir -p out
+          gh run download 50085967086 -n entrega-musashi-piloto -D out
+          ls -lh out
+      - name: Publicar release render-musashi-piloto
+        run: |
+          tag="render-musashi-piloto"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          git push origin ":refs/tags/$tag" 2>/dev/null || true
+          gh release create "$tag" out/* --title "Musashi Piloto 15s v5" --notes "Resgate direto da run 50085967086 (v5 Cinema/Anime)." --target main
+      - name: Apagar branch temporaria
+        run: git push origin --delete "$GITHUB_REF_NAME" || true
